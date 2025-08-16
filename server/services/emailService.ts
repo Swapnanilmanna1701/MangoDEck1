@@ -1,16 +1,12 @@
-import nodemailer from 'nodemailer';
+import sgMail from '@sendgrid/mail';
 import { generatePDF, generateDOCX } from './exportService';
 import type { Summary, User } from '@shared/schema';
 
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER || '',
-    pass: process.env.SMTP_PASS || '',
-  },
-});
+if (!process.env.SENDGRID_API_KEY) {
+  throw new Error("SENDGRID_API_KEY environment variable must be set");
+}
+
+sgMail.setApiKey(process.env.SENDGRID_API_KEY);
 
 export async function sendSummaryEmail(
   summary: Summary,
@@ -27,18 +23,20 @@ export async function sendSummaryEmail(
     if (format === 'pdf' || format === 'both') {
       const pdfBuffer = await generatePDF(summary);
       attachments.push({
+        content: pdfBuffer.toString('base64'),
         filename: `${summary.title}.pdf`,
-        content: pdfBuffer,
-        contentType: 'application/pdf'
+        type: 'application/pdf',
+        disposition: 'attachment'
       });
     }
     
     if (format === 'both') {
       const docxBuffer = await generateDOCX(summary);
       attachments.push({
+        content: docxBuffer.toString('base64'),
         filename: `${summary.title}.docx`,
-        content: docxBuffer,
-        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        disposition: 'attachment'
       });
     }
     
@@ -81,16 +79,19 @@ This summary was generated using SummaryFlow - AI Meeting Transcript Summarizati
     `;
     
     const mailOptions = {
-      from: `"${sender.fullName}" <${process.env.SMTP_USER}>`,
-      to: recipients.join(', '),
-      cc: ccSelf ? sender.email : undefined,
+      to: recipients,
+      from: {
+        email: sender.email,
+        name: sender.fullName
+      },
+      cc: ccSelf ? [sender.email] : undefined,
       subject: subject,
       text: textContent,
       html: htmlContent,
       attachments: attachments,
     };
     
-    await transporter.sendMail(mailOptions);
+    await sgMail.send(mailOptions);
   } catch (error: any) {
     throw new Error(`Email sending failed: ${error.message}`);
   }
