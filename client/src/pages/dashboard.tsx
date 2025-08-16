@@ -6,6 +6,7 @@ import TranscriptInput from "@/components/TranscriptInput";
 import SummarizationPrompt from "@/components/SummarizationPrompt";
 import SummaryEditor from "@/components/SummaryEditor";
 import EmailShare from "@/components/EmailShare";
+import SummaryPreview from "@/components/SummaryPreview";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Eye, Cog, CheckCircle } from "lucide-react";
@@ -168,6 +169,19 @@ export default function Dashboard() {
               </Card>
             )}
 
+            {/* Professional Preview */}
+            {workflowData.summary && (
+              <SummaryPreview
+                content={workflowData.summary}
+                title={`Meeting Summary - ${new Date().toLocaleDateString()}`}
+                metadata={{
+                  date: new Date().toLocaleDateString(),
+                  wordCount: workflowData.summary.split(' ').filter(word => word.length > 0).length,
+                  tone: workflowData.tone
+                }}
+              />
+            )}
+            
             {/* Processing Status */}
             {currentStep === 3 && (
               <Card className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
